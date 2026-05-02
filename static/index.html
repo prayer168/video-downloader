@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>影片下載器 / Video Downloader</title>
+<style>
+/* ── Reset & Variables ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d0d0d;
+  --bg2:      #161616;
+  --bg3:      #1f1f1f;
+  --bg4:      #2a2a2a;
+  --border:   #2e2e2e;
+  --text:     #f0f0f0;
+  --text2:    #888;
+  --text3:    #555;
+  --accent:   #e63946;
+  --accent-h: #c1121f;
+  --success:  #2a9d8f;
+  --warn:     #e9c46a;
+  --error:    #e76f51;
+  --radius:   12px;
+  --radius-s: 8px;
+  --shadow:   0 4px 24px rgba(0,0,0,0.4);
+  --trans:    0.2s ease;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  padding: 20px 16px 60px;
+  line-height: 1.5;
+}
+
+/* ── Layout ────────────────────────────────────────────────── */
+.container {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+/* ── Header ────────────────────────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 28px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 42px; height: 42px;
+  background: var(--accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.logo h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.3px; }
+.logo p  { font-size: 0.78rem; color: var(--text2); margin-top: 1px; }
+
+.lang-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: var(--trans);
+  user-select: none;
+}
+.lang-btn:hover { color: var(--text); border-color: var(--text3); }
+
+/* ── Cards ─────────────────────────────────────────────────── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 14px;
+}
+
+.card-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text2);
+  margin-bottom: 10px;
+}
+
+/* ── URL Textarea ──────────────────────────────────────────── */
+textarea#urls {
+  width: 100%;
+  min-height: 110px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--text);
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.85rem;
+  padding: 12px 14px;
+  resize: vertical;
+  outline: none;
+  transition: border-color var(--trans);
+  line-height: 1.6;
+}
+textarea#urls:focus  { border-color: var(--accent); }
+textarea#urls::placeholder { color: var(--text3); }
+
+/* ── Section divider ───────────────────────────────────────── */
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* ── Toggle Group (Format / Quality) ──────────────────────── */
+.toggle-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toggle-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 7px 18px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: var(--trans);
+  user-select: none;
+}
+.toggle-btn:hover   { color: var(--text); border-color: var(--text3); }
+.toggle-btn.active  {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ── Settings row ──────────────────────────────────────────── */
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.settings-label {
+  font-size: 0.88rem;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+/* ── Subtitle section ──────────────────────────────────────── */
+.sub-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.switch {
+  position: relative;
+  width: 42px; height: 24px;
+  flex-shrink: 0;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-track {
+  position: absolute; inset: 0;
+  background: var(--bg4);
+  border-radius: 24px;
+  cursor: pointer;
+  transition: var(--trans);
+  border: 1px solid var(--border);
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  width: 16px; height: 16px;
+  background: var(--text2);
+  border-radius: 50%;
+  top: 3px; left: 3px;
+  transition: var(--trans);
+}
+.switch input:checked + .switch-track { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(18px); background: #fff; }
+
+.fetch-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 5px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: var(--trans);
+  white-space: nowrap;
+}
+.fetch-btn:hover { color: var(--text); border-color: var(--text3); }
+.fetch-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Lang chips ────────────────────────────────────────────── */
+#lang-area { margin-top: 10px; display: none; }
+.lang-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.lang-chip {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  color: var(--text2);
+  cursor: pointer;
+  transition: var(--trans);
+  user-select: none;
+}
+.lang-chip:hover  { border-color: var(--text3); color: var(--text); }
+.lang-chip.selected {
+  background: rgba(230,57,70,0.15);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lang-chip .auto-badge {
+  font-size: 0.68rem;
+  opacity: 0.65;
+  margin-left: 3px;
+}
+
+.fetch-status { font-size: 0.8rem; color: var(--text2); margin-top: 6px; }
+
+/* ── Output folder row ─────────────────────────────────────── */
+.folder-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.folder-input {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--text);
+  font-size: 0.85rem;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color var(--trans);
+  min-width: 0;
+}
+.folder-input:focus { border-color: var(--accent); }
+
+.browse-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 9px 16px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transition: var(--trans);
+  flex-shrink: 0;
+}
+.browse-btn:hover { color: var(--text); border-color: var(--text3); }
+
+/* ── Download button ───────────────────────────────────────── */
+.dl-btn {
+  width: 100%;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--trans), transform 0.1s;
+  letter-spacing: 0.3px;
+  margin-bottom: 14px;
+}
+.dl-btn:hover  { background: var(--accent-h); }
+.dl-btn:active { transform: scale(0.985); }
+.dl-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ── Queue ─────────────────────────────────────────────────── */
+#queue-section { display: none; }
+
+.queue-header {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text2);
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.job-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 14px;
+  margin-bottom: 8px;
+  transition: border-color var(--trans);
+}
+.job-item.done  { border-left: 3px solid var(--success); }
+.job-item.error { border-left: 3px solid var(--error); }
+.job-item.downloading { border-left: 3px solid var(--accent); }
+.job-item.queued { border-left: 3px solid var(--text3); }
+
+.job-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.job-status-icon { font-size: 1rem; flex-shrink: 0; }
+
+.job-title {
+  flex: 1;
+  font-size: 0.88rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-meta {
+  font-size: 0.78rem;
+  color: var(--text2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Progress bar */
+.progress-wrap {
+  background: var(--bg4);
+  border-radius: 4px;
+  height: 5px;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.3s ease;
+  width: 0%;
+}
+.job-item.done  .progress-bar { background: var(--success); width: 100% !important; }
+.job-item.error .progress-bar { background: var(--error); }
+
+.job-error-msg {
+  font-size: 0.78rem;
+  color: var(--error);
+  margin-top: 6px;
+  word-break: break-all;
+}
+
+/* ── Spinner ────────────────────────────────────────────────── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--text3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">▶</div>
+      <div>
+        <h1 data-i18n="title">影片下載器</h1>
+        <p data-i18n="subtitle">支援 YouTube、Facebook 及更多平台</p>
+      </div>
+    </div>
+    <button class="lang-btn" id="langToggle">English</button>
+  </header>
+
+  <!-- URL input -->
+  <div class="card">
+    <div class="card-label" data-i18n="urlLabel">貼入連結</div>
+    <textarea id="urls" data-i18n-placeholder="urlPlaceholder"
+      placeholder="每行貼入一個連結&#10;https://www.youtube.com/watch?v=...&#10;https://www.facebook.com/..."></textarea>
+  </div>
+
+  <!-- Settings -->
+  <div class="card">
+    <!-- Format -->
+    <div class="settings-row">
+      <span class="settings-label" data-i18n="formatLabel">格式</span>
+      <div class="toggle-group" id="formatGroup">
+        <button class="toggle-btn active" data-val="mp4">MP4</button>
+        <button class="toggle-btn"        data-val="mp3">MP3</button>
+      </div>
+    </div>
+
+    <!-- Quality (MP4 only) -->
+    <div id="qualityRow" style="margin-top:12px;">
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="qualityLabel">畫質</span>
+        <div class="toggle-group" id="qualityGroup">
+          <button class="toggle-btn active" data-val="1080">1080p</button>
+          <button class="toggle-btn"        data-val="720">720p</button>
+          <button class="toggle-btn"        data-val="480">480p</button>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Subtitles -->
+    <div class="sub-row">
+      <label class="switch">
+        <input type="checkbox" id="subToggle">
+        <span class="switch-track"></span>
+      </label>
+      <span class="settings-label" data-i18n="subtitleLabel">下載字幕</span>
+      <button class="fetch-btn" id="fetchLangsBtn" data-i18n="fetchLangs">獲取可用字幕</button>
+      <span id="fetchSpinner" style="display:none"><span class="spinner"></span></span>
+    </div>
+
+    <div id="lang-area">
+      <div class="fetch-status" id="fetchStatus"></div>
+      <div class="lang-chips" id="langChips"></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- Output folder -->
+    <div class="card-label" data-i18n="folderLabel">儲存位置</div>
+    <div class="folder-row">
+      <input type="text" class="folder-input" id="outputDir"
+             data-i18n-placeholder="folderPlaceholder"
+             placeholder="預設：Downloads 資料夾">
+      <button class="browse-btn" id="browseBtn" data-i18n="browse">瀏覽</button>
+    </div>
+  </div>
+
+  <!-- Download button -->
+  <button class="dl-btn" id="downloadBtn" data-i18n="downloadBtn">開始下載</button>
+
+  <!-- Queue -->
+  <div id="queue-section">
+    <div class="queue-header" data-i18n="queueHeader">下載佇列</div>
+    <div id="jobList"></div>
+  </div>
+
+</div>
+
+<script>
+/* ── i18n ────────────────────────────────────────────────── */
+const I18N = {
+  zh: {
+    title:           '影片下載器',
+    subtitle:        '支援 YouTube、Facebook 及更多平台',
+    urlLabel:        '貼入連結（每行一個）',
+    urlPlaceholder:  '每行貼入一個連結\nhttps://www.youtube.com/watch?v=...\nhttps://www.facebook.com/...',
+    formatLabel:     '格式',
+    qualityLabel:    '畫質',
+    subtitleLabel:   '下載字幕',
+    fetchLangs:      '獲取可用字幕',
+    folderLabel:     '儲存位置',
+    folderPlaceholder: '預設：Downloads 資料夾',
+    browse:          '瀏覽',
+    downloadBtn:     '開始下載',
+    queueHeader:     '下載佇列',
+    statusQueued:    '等待中',
+    statusDl:        '下載中',
+    statusDone:      '完成',
+    statusError:     '錯誤',
+    statusProcessing:'處理中',
+    fetchOk:         '找到 {n} 種字幕語言，點選需要的語言：',
+    fetchNone:       '此影片沒有可用字幕',
+    fetchErr:        '無法獲取字幕資訊，請確認連結是否正確',
+    noUrl:           '請先貼入影片連結',
+    autoTag:         '自動',
+    langToggle:      'English',
+  },
+  en: {
+    title:           'Video Downloader',
+    subtitle:        'Supports YouTube, Facebook & more',
+    urlLabel:        'Paste links (one per line)',
+    urlPlaceholder:  'Paste one link per line\nhttps://www.youtube.com/watch?v=...\nhttps://www.facebook.com/...',
+    formatLabel:     'Format',
+    qualityLabel:    'Quality',
+    subtitleLabel:   'Download subtitles',
+    fetchLangs:      'Fetch subtitle languages',
+    folderLabel:     'Save location',
+    folderPlaceholder: 'Default: Downloads folder',
+    browse:          'Browse',
+    downloadBtn:     'Start Download',
+    queueHeader:     'Download Queue',
+    statusQueued:    'Queued',
+    statusDl:        'Downloading',
+    statusDone:      'Done',
+    statusError:     'Error',
+    statusProcessing:'Processing',
+    fetchOk:         'Found {n} subtitle language(s). Select languages:',
+    fetchNone:       'No subtitles available for this video',
+    fetchErr:        'Failed to fetch subtitle info. Please check the URL.',
+    noUrl:           'Please paste at least one URL first',
+    autoTag:         'auto',
+    langToggle:      '中文',
+  },
+};
+
+let lang = 'zh';
+
+function t(key, vars = {}) {
+  let s = (I18N[lang][key] || key);
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+}
+
+document.getElementById('langToggle').addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  applyI18n();
+  // Update lang button label (opposite of current)
+  document.getElementById('langToggle').textContent = t('langToggle');
+});
+
+/* ── State ───────────────────────────────────────────────── */
+let selectedFormat  = 'mp4';
+let selectedQuality = '1080';
+let selectedLangs   = new Set();
+let jobs            = {};   // job_id → { title, status, percent, speed, eta, error }
+
+/* ── Format toggle ───────────────────────────────────────── */
+document.getElementById('formatGroup').addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  selectedFormat = btn.dataset.val;
+  document.querySelectorAll('#formatGroup .toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+  document.getElementById('qualityRow').style.display = selectedFormat === 'mp3' ? 'none' : '';
+});
+
+/* ── Quality toggle ──────────────────────────────────────── */
+document.getElementById('qualityGroup').addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-btn');
+  if (!btn) return;
+  selectedQuality = btn.dataset.val;
+  document.querySelectorAll('#qualityGroup .toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+});
+
+/* ── Browse button ───────────────────────────────────────── */
+document.getElementById('browseBtn').addEventListener('click', async () => {
+  try {
+    const res  = await fetch('/api/browse');
+    const data = await res.json();
+    if (data.path) document.getElementById('outputDir').value = data.path;
+  } catch (_) {}
+});
+
+/* ── Fetch subtitle languages ────────────────────────────── */
+document.getElementById('fetchLangsBtn').addEventListener('click', async () => {
+  const url = getFirstUrl();
+  if (!url) { showToast(t('noUrl')); return; }
+
+  const btn     = document.getElementById('fetchLangsBtn');
+  const spinner = document.getElementById('fetchSpinner');
+  const area    = document.getElementById('lang-area');
+  const status  = document.getElementById('fetchStatus');
+  const chips   = document.getElementById('langChips');
+
+  btn.disabled = true;
+  spinner.style.display = '';
+  area.style.display = 'none';
+  selectedLangs.clear();
+
+  try {
+    const res  = await fetch('/api/info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+
+    const entries = Object.entries(data.langs || {});   // [code, isAuto]
+    area.style.display = '';
+    chips.innerHTML    = '';
+
+    if (entries.length === 0) {
+      status.textContent = t('fetchNone');
+    } else {
+      status.textContent = t('fetchOk', { n: entries.length });
+      entries.forEach(([code, isAuto]) => {
+        const chip = document.createElement('div');
+        chip.className = 'lang-chip';
+        chip.dataset.code = code;
+        chip.innerHTML = code + (isAuto ? `<span class="auto-badge">(${t('autoTag')})</span>` : '');
+        chip.addEventListener('click', () => {
+          const sel = chip.classList.toggle('selected');
+          sel ? selectedLangs.add(code) : selectedLangs.delete(code);
+        });
+        chips.appendChild(chip);
+      });
+    }
+  } catch (err) {
+    area.style.display = '';
+    status.textContent = t('fetchErr') + ' — ' + err.message;
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+});
+
+/* ── Download button ─────────────────────────────────────── */
+document.getElementById('downloadBtn').addEventListener('click', async () => {
+  const rawText = document.getElementById('urls').value.trim();
+  if (!rawText) { showToast(t('noUrl')); return; }
+
+  const urls      = rawText.split('\n').map(s => s.trim()).filter(Boolean);
+  const outputDir = document.getElementById('outputDir').value.trim();
+  const dlSubs    = document.getElementById('subToggle').checked;
+
+  const btn = document.getElementById('downloadBtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  try {
+    await fetch('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        urls,
+        format:        selectedFormat,
+        quality:       selectedQuality,
+        output_dir:    outputDir || null,
+        subtitles:     dlSubs,
+        subtitle_langs: dlSubs ? [...selectedLangs] : [],
+      }),
+    });
+    document.getElementById('queue-section').style.display = '';
+  } catch (err) {
+    showToast('Error: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t('downloadBtn');
+  }
+});
+
+/* ── WebSocket ───────────────────────────────────────────── */
+function connectWS() {
+  const ws = new WebSocket(`ws://localhost:8080/ws`);
+
+  ws.onopen = () => {
+    // Keep-alive ping every 20s
+    setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
+  };
+
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    handleWsMessage(msg);
+  };
+
+  ws.onclose = () => {
+    // Reconnect after 2s
+    setTimeout(connectWS, 2000);
+  };
+}
+
+function handleWsMessage(msg) {
+  if (msg.type === 'init') {
+    // Restore existing jobs from server
+    for (const [jid, job] of Object.entries(msg.jobs)) {
+      jobs[jid] = job;
+      upsertJobCard(jid);
+    }
+    if (Object.keys(msg.jobs).length > 0) {
+      document.getElementById('queue-section').style.display = '';
+    }
+    return;
+  }
+
+  const jid = msg.job_id;
+
+  if (msg.type === 'queued') {
+    jobs[jid] = { url: msg.url, title: msg.url, status: 'queued', percent: 0 };
+    upsertJobCard(jid);
+    return;
+  }
+
+  if (msg.type === 'status') {
+    if (!jobs[jid]) jobs[jid] = {};
+    jobs[jid].status = msg.status;
+    if (msg.title) jobs[jid].title = msg.title;
+    if (msg.error) jobs[jid].error = msg.error;
+    upsertJobCard(jid);
+    return;
+  }
+
+  if (msg.type === 'progress') {
+    if (!jobs[jid]) jobs[jid] = {};
+    jobs[jid].percent = msg.percent;
+    jobs[jid].speed   = msg.speed;
+    jobs[jid].eta     = msg.eta;
+    updateProgress(jid);
+  }
+}
+
+/* ── Queue rendering ─────────────────────────────────────── */
+function statusIcon(status) {
+  return { queued: '⏳', downloading: '⬇️', done: '✅', error: '❌', processing: '⚙️' }[status] || '⏳';
+}
+
+function statusText(status) {
+  return t('status' + status.charAt(0).toUpperCase() + status.slice(1)) || status;
+}
+
+function upsertJobCard(jid) {
+  const job = jobs[jid];
+  let card = document.getElementById('job-' + jid);
+
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'job-' + jid;
+    card.className = 'job-item ' + job.status;
+    document.getElementById('jobList').prepend(card);
+  }
+
+  card.className = 'job-item ' + job.status;
+
+  const pct = job.percent || 0;
+  const meta = job.status === 'downloading'
+    ? `${pct}%${job.speed ? ' · ' + job.speed : ''}${job.eta ? ' · ETA ' + job.eta : ''}`
+    : statusText(job.status);
+
+  // Shorten title for display
+  const displayTitle = (job.title && job.title.length > 80)
+    ? job.title.slice(0, 78) + '…'
+    : (job.title || job.url || jid);
+
+  card.innerHTML = `
+    <div class="job-top">
+      <span class="job-status-icon">${statusIcon(job.status)}</span>
+      <span class="job-title" title="${escHtml(job.title || '')}">${escHtml(displayTitle)}</span>
+      <span class="job-meta">${escHtml(meta)}</span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="bar-${jid}" style="width:${pct}%"></div>
+    </div>
+    ${job.error ? `<div class="job-error-msg">${escHtml(job.error)}</div>` : ''}
+  `;
+}
+
+function updateProgress(jid) {
+  const job = jobs[jid];
+  const bar = document.getElementById('bar-' + jid);
+  if (bar) bar.style.width = (job.percent || 0) + '%';
+
+  const card = document.getElementById('job-' + jid);
+  if (card) {
+    const meta = card.querySelector('.job-meta');
+    if (meta) {
+      const pct = job.percent || 0;
+      meta.textContent = `${pct}%${job.speed ? ' · ' + job.speed : ''}${job.eta ? ' · ETA ' + job.eta : ''}`;
+    }
+  }
+}
+
+/* ── Helpers ─────────────────────────────────────────────── */
+function getFirstUrl() {
+  const lines = document.getElementById('urls').value.split('\n');
+  for (const l of lines) { const u = l.trim(); if (u) return u; }
+  return null;
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+let toastTimer;
+function showToast(msg) {
+  // Simple alert fallback — you can replace with a nicer toast component
+  alert(msg);
+}
+
+/* ── Boot ────────────────────────────────────────────────── */
+applyI18n();
+connectWS();
+</script>
+</body>
+</html>
